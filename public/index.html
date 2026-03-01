@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Python Args Matcher</title>
+<style>
+    body {
+        font-family: monospace;
+        background: #0f172a;
+        color: #e5e7eb;
+        padding: 30px;
+    }
+
+    textarea {
+        width: 100%;
+        height: 120px;
+        background: #020617;
+        color: #e5e7eb;
+        border: 1px solid #334155;
+        padding: 10px;
+        margin-bottom: 15px;
+        resize: vertical;
+    }
+
+    button {
+        background: #38bdf8;
+        color: #020617;
+        border: none;
+        padding: 10px 16px;
+        cursor: pointer;
+        font-weight: bold;
+        border-radius: 6px;
+        margin-right: 10px;
+    }
+
+    pre {
+        background: #020617;
+        border: 1px solid #334155;
+        padding: 15px;
+        margin-top: 15px;
+        white-space: pre-wrap;
+    }
+</style>
+</head>
+
+<body>
+
+<h2>Input #1 – Function definition</h2>
+<textarea id="defInput"></textarea>
+
+<h2>Input #2 – Function call</h2>
+<textarea id="callInput"></textarea>
+
+<button onclick="generate()">Generate Output</button>
+<button onclick="testExample()">Test Rapido</button>
+
+<h2>Result</h2>
+<pre id="output"></pre>
+
+<script>
+// --- Cosine similarity semplice su caratteri ---
+function cosineSimilarity(a, b) {
+    const vec = str => {
+        const v = {};
+        for (const c of str.toLowerCase()) v[c] = (v[c] || 0) + 1;
+        return v;
+    };
+
+    const v1 = vec(a);
+    const v2 = vec(b);
+
+    const keys = new Set([...Object.keys(v1), ...Object.keys(v2)]);
+    let dot = 0, n1 = 0, n2 = 0;
+    for (const k of keys) {
+        dot += (v1[k] || 0) * (v2[k] || 0);
+        n1 += (v1[k] || 0) ** 2;
+        n2 += (v2[k] || 0) ** 2;
+    }
+    return dot / (Math.sqrt(n1) * Math.sqrt(n2) || 1);
+}
+
+// --- Split args robusto multilinea ---
+function splitArgs(str) {
+    return str
+        .split(/\s*,\s*/)
+        .map(s => s.trim())
+        .filter(Boolean);
+}
+
+// --- Generate output ---
+function generate() {
+    const defText = document.getElementById("defInput").value;
+    const callText = document.getElementById("callInput").value;
+
+    const defMatch = defText.match(/def\s+(\w+)\s*\(\s*([\s\S]*?)\s*\)\s*:/);
+    const callMatch = callText.match(/(\w+)\s*\(\s*([\s\S]*?)\s*\)/);
+
+    if (!defMatch || !callMatch) {
+        document.getElementById("output").textContent = "# Invalid input format";
+        return;
+    }
+
+    const funcName = callMatch[1];
+    const params = splitArgs(defMatch[2]);
+    const values = splitArgs(callMatch[2]);
+
+    if (params.length !== values.length) {
+        document.getElementById("output").textContent =
+            "# weird\n# Different number of arguments";
+        return;
+    }
+
+    const lines = params.map((p, i) => {
+        const sim = cosineSimilarity(p, values[i]);
+        let line = `    ${p}=${values[i]}`;
+        if (sim < 0.3) line += "  # weird";
+        return line;
+    });
+
+    const result =
+`${funcName}(
+${lines.join(",\n")}
+)`;
+
+    document.getElementById("output").textContent = result;
+
+    // Salva in localStorage
+    localStorage.setItem("defInput", defText);
+    localStorage.setItem("callInput", callText);
+}
+
+// --- Test example rapido ---
+function testExample() {
+    const defSample = `def save_training_results(
+    dataset_name, strategy_name, attack_pattern, accuracy_matrix,
+    accuracy_attack_matrix, avg_acc, avg_attack_acc,
+    forgetting_measure, forgetting_attack, json_path
+):`;
+
+    const callSample = `save_training_results(
+    trainset.name, "DER++", attack_pattern, a_matrix, attack_accuracy,
+    avg_acc, avg_attack, forgetting_measure, forgetting_attack, output_path
+)`;
+
+    document.getElementById("defInput").value = defSample;
+    document.getElementById("callInput").value = callSample;
+    generate();
+}
+
+// --- Ripristina da localStorage al load ---
+window.addEventListener("load", () => {
+    const defSaved = localStorage.getItem("defInput");
+    const callSaved = localStorage.getItem("callInput");
+    if (defSaved) document.getElementById("defInput").value = defSaved;
+    if (callSaved) document.getElementById("callInput").value = callSaved;
+});
+</script>
+
+</body>
+</html>
